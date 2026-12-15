@@ -16,13 +16,13 @@ still the presenter script (what to say, troubleshooting, verify list); this fil
 | [I](#part-i-reset-between-runs) | Reset between runs | 2 min | After each rehearsal |
 | [J](#part-j-delete-everything) | Delete everything | 10 min | When you're done |
 
-> **Every command below is run from a terminal opened in the kit folder**, with the venv active, unless the step
-> says otherwise. The kit path has spaces in it, so always keep `"$KIT"` in quotes.
-
-```bash
-export KIT="$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit"
-cd "$KIT"
-```
+> **In every new terminal, run this before the kit commands:**
+>
+> ```bash
+> cd "$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit" && source .venv/bin/activate
+> ```
+>
+> The `.venv` folder is created in Part A step 5. Before that, run only the `cd` part.
 
 ---
 
@@ -54,12 +54,16 @@ Do this once.
 5. Create the Python environment:
 
    ```bash
-   python3 -m venv .venv
+   "$(brew --prefix)/bin/python3.12" -m venv .venv     # not plain python3: macOS ships Python 3.9
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -r requirements.txt pytest
    ```
 
-   In every new terminal later, run `cd "$KIT" && source .venv/bin/activate` first.
+   In every new terminal, run this before the kit commands:
+
+   ```bash
+   cd "$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit" && source .venv/bin/activate
+   ```
 
 **Permissions you need:** **Owner** on the subscription (or Contributor + Role Based Access Control Administrator),
 and the right to create app registrations in Entra ID. Without these, the role and service principal steps fail.
@@ -240,7 +244,7 @@ Do this once. One script creates everything.
 Run this before every rehearsal and again one hour before the session.
 
 ```bash
-cd "$KIT" && source .venv/bin/activate
+cd "$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit" && source .venv/bin/activate
 
 az account get-access-token --scope https://ai.gateway.azure.com/Data.All -o none   # no error = signed in
 python demo1-governed-entry/negative_test.py      # expect 401, 403, 403, 200, 200 (all green)
@@ -259,7 +263,7 @@ Demo 3 checks:
 cd ~/demo/rimini-support-tools
 git status                                         # clean
 grep -n "weekday() < 6" src/ticket_sla.py          # the bug is present
-"$KIT/demo3-code-provenance/bin/ai-session" status # no active session
+"$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit/demo3-code-provenance/bin/ai-session" status   # no active session
 git config ai.gatewayKeyName                       # copilot-dev-a
 ```
 
@@ -270,7 +274,7 @@ your backup if CI is slow during the live session.
 
 ## Part F: run demo 1 (one governed entry point)
 
-Terminal in `$KIT`, venv active. Browser tab on https://ai.gateway.azure.com → your gateway.
+Terminal in the kit folder, venv active (see the command at the top). Browser tab on https://ai.gateway.azure.com → your gateway.
 
 | # | Do | Expect |
 |---|---|---|
@@ -289,7 +293,7 @@ Terminal in `$KIT`, venv active. Browser tab on https://ai.gateway.azure.com →
 
 ## Part G: run demo 2 (policy and cost controls)
 
-Terminal in `$KIT`. Browser tabs: Azure portal → Log Analytics workspace → **Logs**, and Azure portal → **Monitor
+Terminal in the kit folder, venv active (see the command at the top). Browser tabs: Azure portal → Log Analytics workspace → **Logs**, and Azure portal → **Monitor
 → Workbooks → Rimini - AI Gateway usage, cost and chargeback**.
 
 | # | Do | Expect |
@@ -357,7 +361,7 @@ Steps 7–10 are the same.
 Run after every rehearsal so the live run starts clean.
 
 ```bash
-cd "$KIT" && source .venv/bin/activate
+cd "$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit" && source .venv/bin/activate
 ./demo1-governed-entry/alias_swap.sh restore
 ./demo2-policy-cost/policies/reset-demo-counters.sh
 ./vscode-github-copilot/new-developer-key.sh copilot-dev-b --daily-budget 10   # only if you did demo 2 step 5b
@@ -380,7 +384,7 @@ The demo 2 budget uses hourly UTC windows: don't rehearse the budget steps in th
 When the session (or the PoC) is over:
 
 ```bash
-cd "$KIT"
+cd "$HOME/Desktop/Rimini Session 2/rimini-ai-gateway-demo-kit" && source .venv/bin/activate
 ./infra/teardown.sh
 ```
 
