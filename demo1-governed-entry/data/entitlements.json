@@ -1,0 +1,5 @@
+{
+  "Contoso Manufacturing": {"tier": "Rimini Support Premium", "sla_p1_minutes": 10, "products": ["Oracle E-Business Suite", "Oracle Database"]},
+  "Fabrikam Retail": {"tier": "Rimini Support Standard", "sla_p1_minutes": 15, "products": ["SAP ECC"]},
+  "Northwind Health": {"tier": "Rimini Support Premium + Rimini Protect", "sla_p1_minutes": 10, "products": ["Oracle Database"]}
+}
