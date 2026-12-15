@@ -106,8 +106,12 @@ merge_alias_policies() {
   url="$(alias_arm_url "$alias")"
   current="$(az rest --method get --url "$url" --query 'properties.policies' -o json 2>/dev/null || echo '[]')"
   [[ -z "$current" || "$current" == "null" ]] && current='[]'
+  # The gateway drops "id" from stored tokenLimit policies, so id-less policies of a type being re-applied are
+  # replaced too; otherwise every run would append another copy.
   merged="$(jq -c --argjson new "$new" --arg p "$prefix" \
-    '[ .[] | select((.id // "") | startswith($p) | not) ] + $new' <<<"$current")"
+    '[ .[] | select(.type as $t | (.id // "") as $id
+        | if $id == "" then ([$new[].type] | index($t)) == null else ($id | startswith($p) | not) end)
+     ] + $new' <<<"$current")"
   az rest --method patch --url "$url" --body "{\"properties\":{\"policies\":$merged}}" -o none \
     && ok "policies on alias $alias: $(jq -r '[.[].id] | join(", ")' <<<"$merged")"
 }

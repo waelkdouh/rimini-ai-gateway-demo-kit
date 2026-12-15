@@ -58,7 +58,7 @@ week 1 usage.
 | TC-11 | Budgets | Team budget (pooled) | Try claim-based override for a team | Each member gets the amount individually (no pooling). Record gap; workaround = team API key or per-team alias | docs |
 | TC-12 | GitHub Copilot | VS Code on the gateway | Each pilot dev adds the custom endpoint (`/responses`, `gpt-6.1-sol`, own key), runs Ask and Agent mode on the sample repo | Completes; calls visible under the developer's key; no Foundry credential on the laptop | `vscode-github-copilot/` |
 | TC-13 | GitHub Copilot | Per-developer Copilot budget | Give one key a tiny override, use Copilot until blocked | 403 for that key only; other keys unaffected | `new-developer-key.sh`, `loadgen.py --scenario copilot-budget` |
-| TC-14 | GitHub Copilot | Token limit vs agent prompt sizes | Measure input tokens per agent request; compare with `COPILOT_TPM_PER_KEY` | No 429 in normal agent use; size the limit from data | KQL 07 (`AvgInputTokens`) |
+| TC-14 | GitHub Copilot | Token limit vs agent prompt sizes | Watch 429s per key in normal agent use; compare with `COPILOT_TPM_PER_KEY` (token counts are n/a for streamed calls) | No 429 in normal agent use; size the limit from data | KQL 07 (`Throttled429`, `EstCostUsd`) |
 | TC-15 | GitHub Copilot | Suspend a developer | Suspend a key during a session | Next Copilot call fails; resume restores access | `new-developer-key.sh --suspend/--resume` |
 | TC-16 | Chargeback | Per-developer/day report | Run KQL 03 + workbook after one week | Rows per developer/day/client/model; Copilot next to agents; unattributed < 2% | demo2 `kql/`, workbook |
 | TC-17 | Chargeback | Reconciliation | Compare estimated cost with Cost Management for Foundry | Within ±10%; price_missing = 0 (incl. the Copilot model) | KQL 06 |

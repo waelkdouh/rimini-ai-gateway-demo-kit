@@ -18,18 +18,31 @@ az ad sp show --id "$APP_ID" -o none 2>/dev/null || az ad sp create --id "$APP_I
 SP_OID="$(az ad sp show --id "$APP_ID" --query id -o tsv)"
 
 add_fic() { # name subject
-  if az ad app federated-credential list --id "$APP_ID" --query "[?name=='$1'] | [0].name" -o tsv | grep -q .; then
-    ok "federated credential $1 exists"; return
-  fi
+  local current
+  current="$(az ad app federated-credential list --id "$APP_ID" --query "[?name=='$1'] | [0].subject" -o tsv)"
+  if [[ "$current" == "$2" ]]; then ok "federated credential $1 -> $2 exists"; return; fi
   jq -n --arg n "$1" --arg s "$2" \
     '{name:$n, issuer:"https://token.actions.githubusercontent.com", subject:$s, audiences:["api://AzureADTokenExchange"]}' \
     > "$KIT_INFRA_DIR/.work/fic-$1.json"
-  az ad app federated-credential create --id "$APP_ID" --parameters @"$KIT_INFRA_DIR/.work/fic-$1.json" -o none
-  ok "federated credential $1 -> $2"
+  if [[ -n "$current" ]]; then
+    az ad app federated-credential update --id "$APP_ID" --federated-credential-id "$1" --parameters @"$KIT_INFRA_DIR/.work/fic-$1.json" -o none
+    ok "federated credential $1 updated: $current -> $2"
+  else
+    az ad app federated-credential create --id "$APP_ID" --parameters @"$KIT_INFRA_DIR/.work/fic-$1.json" -o none
+    ok "federated credential $1 -> $2"
+  fi
 }
 mkdir -p "$KIT_INFRA_DIR/.work"
-add_fic main "repo:${REPO}:ref:refs/heads/main"
-add_fic pull-request "repo:${REPO}:pull_request"
+# GitHub's OIDC subject prefix depends on the repo: newer repos default to immutable IDs
+# (repo:<owner>@<owner-id>/<repo>@<repo-id>), older ones use repo:<owner>/<repo>. Ask GitHub when gh is available.
+SUB_PREFIX="repo:${REPO}"
+if command -v gh >/dev/null 2>&1; then
+  p="$(gh api "repos/${REPO}/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null || true)"
+  [[ -n "$p" ]] && SUB_PREFIX="$p"
+fi
+ok "OIDC subject prefix: $SUB_PREFIX"
+add_fic main "${SUB_PREFIX}:ref:refs/heads/main"
+add_fic pull-request "${SUB_PREFIX}:pull_request"
 
 assign_role "$SP_OID" ServicePrincipal "$ROLE_LOG_ANALYTICS_READER" "$LAW_ID"
 persist GITHUB_OIDC_APP_ID "$APP_ID"

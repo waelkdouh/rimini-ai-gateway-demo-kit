@@ -32,10 +32,10 @@ gateway calls Foundry with its managed identity (Azure AI Gateway lab 24).
 1. **Allow custom models in Copilot.** On Copilot Business or Enterprise an administrator must allow custom models
    before VS Code offers them: GitHub organization or enterprise settings, Copilot policies, the **Bring Your Own
    Language Model Key in VS Code** policy (see *Enable custom models for your enterprise* in GitHub Docs).
-2. **Deploy the model and alias.** `infra/deploy.sh` deploys `gpt-6.1-sol` (version `2026-09-29`, 100k TPM) when
+2. **Deploy the model and alias.** `infra/deploy.sh` deploys `gpt-6.1-sol` (version `2026-09-29`, 400k TPM) when
    `DEPLOY_COPILOT_MODEL=true`, publishes the alias with the same name and creates the three demo keys.
 3. **One key per developer.** `./vscode-github-copilot/new-developer-key.sh copilot-<developer> --daily-budget 10`
-   - Policies on the alias: `copilot-tpm` (100,000 tokens/minute per key, the lab 24 value) and
+   - Policies on the alias: `copilot-tpm` (400,000 tokens/minute per key; lab 24 used 100,000, which VS Code agent mode exceeded) and
      `copilot-daily-budget` (default `COPILOT_DAILY_BUDGET_USD` per UTC day per key, with per-key overrides).
      Over budget, the gateway answers **403** before calling the model; over the token limit, **429** with Retry-After.
    - Adds `api-key:copilot-<developer>` to `infra/developers.csv` for chargeback.

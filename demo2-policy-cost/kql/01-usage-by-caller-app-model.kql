@@ -4,6 +4,11 @@
 // The prelude is in _gateway_calls.kql; shared/kql_runner.py prepends it automatically.
 GatewayCalls(1d)
 | summarize Calls = count(), Errors = countif(Status >= 400), InputTokens = sum(InputTokens), OutputTokens = sum(OutputTokens),
-            EstCostUsd = round(sum(EstCostUsd), 4)
+            EstCostUsd = round(sum(EstCostUsd), 4),
+            OkCalls = countif(Status < 400), NoTokenCalls = countif(Status < 400 and not(TokensReported))
           by Developer, Team, Client, ClientAppId, Alias, ServedModel
+| extend NoTokens = OkCalls > 0 and NoTokenCalls == OkCalls
+| extend InputTokens = iff(NoTokens, long(null), InputTokens), OutputTokens = iff(NoTokens, long(null), OutputTokens),
+         TokenNote = TokenNote(OkCalls, NoTokenCalls)
+| project-away OkCalls, NoTokenCalls, NoTokens
 | order by EstCostUsd desc

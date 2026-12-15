@@ -31,15 +31,23 @@ OTelLogs
          ApiKeyName   = tostring(split(tostring(A["azure.ai_gateway.api_key_id"]), "/")[-1]),
          InputTokens  = coalesce(tolong(A["azure.ai_gateway.client.usage.prompt_tokens"]), tolong(A["azure.ai_gateway.client.usage.input_tokens"]), 0),
          OutputTokens = coalesce(tolong(A["azure.ai_gateway.client.usage.completion_tokens"]), tolong(A["azure.ai_gateway.client.usage.output_tokens"]), 0),
-         EstCostUsd   = coalesce(todouble(A["azure.ai_gateway.client.token.cost"]), 0.0)
+         EstCostUsd   = coalesce(todouble(A["azure.ai_gateway.client.token.cost"]), 0.0),
+         TokensReported = isnotnull(tolong(A["azure.ai_gateway.client.usage.prompt_tokens"]))
+                          or isnotnull(tolong(A["azure.ai_gateway.client.usage.input_tokens"]))
 | where isnotempty(ApiKeyName)
 | extend Client = case(ApiKeyName startswith "copilot-" and ApiKeyName endswith "-cli", "GitHub Copilot CLI",
                        ApiKeyName startswith "copilot-", "GitHub Copilot (VS Code)", "Other API key")
 | join kind=inner (Windows) on $left.ApiKeyName == $right.KeyName
 | where TimeGenerated between ((WindowStart - Slack) .. (WindowEnd + Slack))
+// Streamed calls (all VS Code Copilot calls) report cost but no tokens: NoTokenCalls counts them, and the token
+// columns are null (shown as n/a) when no successful call in the group reported tokens.
 | summarize Calls = count(), Errors = countif(Status >= 400), InputTokens = sum(InputTokens), OutputTokens = sum(OutputTokens),
-            EstCostUsd = round(sum(EstCostUsd), 4), Models = make_set(ServedModel, 10), Aliases = make_set(Alias, 10),
-            FirstCall = min(TimeGenerated), LastCall = max(TimeGenerated)
+            EstCostUsd = round(sum(EstCostUsd), 4), Models = make_set_if(ServedModel, isnotempty(ServedModel), 10),
+            Aliases = make_set(Alias, 10), FirstCall = min(TimeGenerated), LastCall = max(TimeGenerated),
+            OkCalls = countif(Status < 400), NoTokenCalls = countif(Status < 400 and not(TokensReported))
           by Commit, KeyName, Client
+| extend NoTokens = OkCalls > 0 and NoTokenCalls == OkCalls
+| extend InputTokens = iff(NoTokens, long(null), InputTokens), OutputTokens = iff(NoTokens, long(null), OutputTokens)
+| project-away NoTokens
 | extend JoinMethod = "approximate: key + time window"
 | order by Commit asc, EstCostUsd desc

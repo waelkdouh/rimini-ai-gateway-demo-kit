@@ -62,7 +62,9 @@ def run(query: str, days: int = 31):
 
 def print_table(table, limit: int = 50) -> None:
     cols = [c if isinstance(c, str) else getattr(c, "name", str(c)) for c in table.columns]
-    rows = [[("" if v is None else str(v)) for v in row] for row in table.rows[:limit]]
+    # Empty token columns mean "not reported" (streamed calls), not zero.
+    rows = [[("n/a" if v is None and "Tokens" in c else "" if v is None else str(v)) for c, v in zip(cols, row)]
+            for row in table.rows[:limit]]
     widths = [min(max([len(c)] + [len(r[i]) for r in rows]), 40) for i, c in enumerate(cols)]
     print("  ".join(f"{aigw.BOLD}{c[:w]:<{w}}{aigw.OFF}" for c, w in zip(cols, widths)))
     for r in rows:

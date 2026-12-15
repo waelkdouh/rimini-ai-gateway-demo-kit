@@ -8,6 +8,14 @@
 // both work, because the name is the last path segment.
 // Usage keys: prompt_tokens/completion_tokens (Chat Completions naming) with input_tokens/output_tokens (Responses API
 // naming, used by GitHub Copilot) as fallback. VERIFY which names the gateway writes for /responses calls.
+// Streamed calls (GitHub Copilot in VS Code streams everything) carry the estimated cost but no usage attributes
+// (observed 15 Dec 2026), so TokensReported is false for them. Summaries count those calls and blank the token
+// columns (TokenNote says "n/a") instead of showing a misleadingly low sum; cost stays accurate.
+let TokenNote = (okCalls:long, noTokenCalls:long) {
+    case(noTokenCalls == 0, "",
+         noTokenCalls == okCalls, "n/a: streamed calls report cost, not tokens",
+         strcat("partial: ", noTokenCalls, " of ", okCalls, " calls report cost only"))
+};
 let Developers = datatable(caller:string, developer:string, team:string)[
     "00000000-0000-0000-0000-000000000000", "example developer", "example-team"
 ];
@@ -27,7 +35,9 @@ let GatewayCalls = (lookback:timespan) {
              InputTokens  = coalesce(tolong(A["azure.ai_gateway.client.usage.prompt_tokens"]), tolong(A["azure.ai_gateway.client.usage.input_tokens"]), 0),
              OutputTokens = coalesce(tolong(A["azure.ai_gateway.client.usage.completion_tokens"]), tolong(A["azure.ai_gateway.client.usage.output_tokens"]), 0),
              EstCostUsd   = coalesce(todouble(A["azure.ai_gateway.client.token.cost"]), 0.0),
-             PriceMissing = tostring(A["azure.ai_gateway.price_missing"]) == "true"
+             PriceMissing = tostring(A["azure.ai_gateway.price_missing"]) == "true",
+             TokensReported = isnotnull(tolong(A["azure.ai_gateway.client.usage.prompt_tokens"]))
+                              or isnotnull(tolong(A["azure.ai_gateway.client.usage.input_tokens"]))
     | extend ApiKeyName = tostring(split(ApiKeyId, "/")[-1])
     | extend Caller = case(isnotempty(CallerOid), CallerOid, isnotempty(ApiKeyName), strcat("api-key:", ApiKeyName), "unattributed")
     | extend Client = case(ApiKeyName startswith "copilot-" and ApiKeyName endswith "-cli", "GitHub Copilot CLI",

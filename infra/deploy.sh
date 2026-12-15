@@ -208,7 +208,7 @@ if [[ "$SKIP_TELEMETRY" == "false" ]]; then
     1. Open https://ai.gateway.azure.com, select gateway $GATEWAY_NAME, then Monitoring > Configure.
     2. Destination: Existing Azure Application Insights resource -> $APPI_NAME.
     3. Authentication: system-assigned managed identity. Keep "Include recommended token claims" selected.
-    4. Payload capture: OFF. Apply. Then re-run: ./infra/deploy.sh --post-provision --skip-identities --skip-policies
+    4. Payload capture (if the wizard shows it): OFF. Apply. Then re-run: ./infra/deploy.sh --post-provision --skip-identities --skip-policies
 EOF
   else
     ok "exporter: $EXPORTER"

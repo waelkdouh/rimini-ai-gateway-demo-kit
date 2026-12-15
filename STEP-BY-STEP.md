@@ -110,7 +110,7 @@ Do this once.
 
    - If `gpt-5.5` is missing: set `MODEL_2_NAME` in `infra/.env` to another chat model from the list.
    - If `gpt-6.1-sol` is missing: set `COPILOT_MODEL_NAME` and `COPILOT_MODEL_VERSION` to another GPT-5-class model.
-   - Also check you have enough GlobalStandard quota for 100k + 50k + 100k TPM in that region.
+   - Also check you have enough GlobalStandard quota for 100k + 50k + 400k TPM in that region.
 
 ---
 
@@ -153,7 +153,9 @@ Do this once. One script creates everything.
 2. **Monitoring → Configure**.
 3. Destination: **Existing Azure Application Insights resource** → pick the `rimini-appi-…` resource.
 4. Authentication: **System-assigned managed identity**. Keep **Include recommended token claims** selected.
-5. **Payload capture: OFF**. Apply.
+5. On **Review and apply**, check: destination `rimini-appi-…`, system-assigned identity, and 4 token claims
+   (`tid`, `oid`, `appid`, `azp`). Click **Apply**. Current versions of the wizard have no payload capture step;
+   it's off by default (if your version shows the option, leave it **OFF**).
 6. Back in the terminal, add the identity claims to the exporter:
 
    ```bash
@@ -340,7 +342,7 @@ export LAW_WORKSPACE_ID="$(grep '^LAW_CUSTOMER_ID=' "$KIT/infra/.env.generated" 
 | 4 | `"$KIT/demo3-code-provenance/bin/ai-session" start` | Session ID, start time, key `copilot-dev-a` |
 | 5 | Agent prompt: *A P2 ticket opened on Friday shows as breached on Saturday. Fix the bug in src/ticket_sla.py and add a pytest test for a ticket opened on Friday.* Approve the edit and the test run. | `< 6` becomes `< 5`, a Friday test is added, pytest passes |
 | 6 | Source Control → message `fix(sla): skip weekends when adding business days` → **Commit**. Then `git log -1` | Trailers `AI-Session-Id`, `AI-Client`, `AI-Gateway`, `AI-Gateway-Key: copilot-dev-a`, `AI-Window-Start/End` |
-| 7 | `git switch -c fix/sla-weekends && git push -u origin fix/sla-weekends && gh pr create --fill` | GitHub → Actions → **AI provenance**: calls, tokens, $, model. Takes 2–5 min: show the rehearsal PR meanwhile. |
+| 7 | `git switch -c fix/sla-weekends && git push -u origin fix/sla-weekends && gh pr create --fill` | GitHub → Actions → **AI provenance**: calls, $, model (tokens show **n/a**: VS Code streams, and streamed calls are logged with cost only). Takes 2–5 min: show the rehearsal PR meanwhile. |
 | 8 | `python tools/ai-provenance/provenance_report.py --reverse --key copilot-dev-a --lookback 2h` | 10-minute bins of activity linked to the commit |
 | 9 | KQL 03 or the workbook (tabs from demo 2) | Copilot spend per developer |
 | 10 | In Log Analytics: `OTelLogs \| where TimeGenerated > ago(1h) \| take 1 \| project Attributes` | Model, tokens, cost, key. **No prompt or code.** |

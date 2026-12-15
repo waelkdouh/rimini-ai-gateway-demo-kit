@@ -20,7 +20,10 @@ from shared.kql_runner import build_query  # noqa: E402
 KQL = aigw.KIT_ROOT / "demo2-policy-cost" / "kql"
 INLINE = {
     "kpis": "GatewayCalls(31d)\n| summarize Calls = count(), Developers = dcount(Caller), Tokens = sum(InputTokens + OutputTokens), "
-            "EstCostUsd = round(sum(EstCostUsd), 4), Throttled429 = countif(Status == 429), Blocked403 = countif(Status == 403)",
+            "EstCostUsd = round(sum(EstCostUsd), 4), Throttled429 = countif(Status == 429), Blocked403 = countif(Status == 403), "
+            "OkCalls = countif(Status < 400), NoTokenCalls = countif(Status < 400 and not(TokensReported))\n"
+            "| extend Tokens = iff(OkCalls > 0 and NoTokenCalls == OkCalls, long(null), Tokens), TokenNote = TokenNote(OkCalls, NoTokenCalls)\n"
+            "| project-away OkCalls, NoTokenCalls",
     "cost_over_time": "GatewayCalls(31d)\n| summarize EstCostUsd = sum(EstCostUsd) by bin(TimeGenerated, 1h), Developer",
     "cost_by_client": "GatewayCalls(31d)\n| summarize EstCostUsd = round(sum(EstCostUsd), 4) by Client",
 }

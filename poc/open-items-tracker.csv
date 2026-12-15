@@ -1,5 +1,5 @@
 ID,Item,Category,Requirement,Owner,Organization,Due date,Status,Priority,Next action,Notes
-OI-01,Confirm PoC subscription region and quota (East US 2 or Sweden Central) incl. gpt-6.1-sol for GitHub Copilot,Environment,S1/S4,,Rimini,,Open,High,Request quota for gpt-5-mini + premium model + gpt-6.1-sol (100k TPM),Fallback: any GPT-5-class model with tool calling and streaming
+OI-01,Confirm PoC subscription region and quota (East US 2 or Sweden Central) incl. gpt-6.1-sol for GitHub Copilot,Environment,S1/S4,,Rimini,,Open,High,Request quota for gpt-5-mini + premium model + gpt-6.1-sol (400k TPM),Fallback: any GPT-5-class model with tool calling and streaming
 OI-02,Create Entra group for pilot developers and approve runtime role scope (workspace vs per-alias),Identity,S2,,Rimini,,Open,High,Share group object ID,
 OI-03,Agree default per-developer budget and overrides (amount and period) for Entra callers and Copilot keys,FinOps,S3,,Rimini,,Open,High,FinOps proposes numbers from week 1 usage,
 OI-04,Decide team-budget approach (claim overrides are per identity; pooling not native),FinOps,S3,,Microsoft,,Open,Medium,Evaluate team API key or per-team alias,

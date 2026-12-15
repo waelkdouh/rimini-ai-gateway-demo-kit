@@ -138,15 +138,33 @@ def developer_names(developers_csv: str | None) -> dict[str, str]:
         return {(r.get("caller") or r.get("oid") or ""): r.get("developer", "") for r in csv.DictReader(fh)}
 
 
+def _tokens(rows: list[dict], *cols: str) -> int | None:
+    """Sum of reported token counts; None when every row has them blank (streamed calls report cost only)."""
+    vals = [int(r[c]) for r in rows for c in cols if r.get(c) is not None]
+    if not vals and any(r.get(c) is None for r in rows for c in cols):
+        return None
+    return sum(vals)
+
+
+def _fmt_tokens(value: int | None, partial: bool) -> str:
+    if value is None:
+        return "n/a"
+    return f"≥{value:,}" if partial else f"{value:,}"
+
+
 def render(windows: list[dict], rows: list[dict], developers_csv: str | None) -> tuple[str, str]:
     names = developer_names(developers_csv)
 
     def who(key: str) -> str:
         return names.get(f"api-key:{key}") or key
 
+    def partial(rs: list[dict]) -> bool:
+        return any(int(r.get("NoTokenCalls") or 0) for r in rs)
+
     calls = sum(int(r.get("Calls") or 0) for r in rows)
-    tin = sum(int(r.get("InputTokens") or 0) for r in rows)
-    tout = sum(int(r.get("OutputTokens") or 0) for r in rows)
+    tin = _tokens(rows, "InputTokens")
+    tout = _tokens(rows, "OutputTokens")
+    some_missing = partial(rows)
     cost = sum(float(r.get("EstCostUsd") or 0) for r in rows)
     models = sorted({m for r in rows for m in (r.get("Models") or [])})
     keys = sorted({w["key"] for w in windows if w["key"]})
@@ -158,7 +176,9 @@ def render(windows: list[dict], rows: list[dict], developers_csv: str | None) ->
         if missing:
             md += f"\nCommits without an `AI-Gateway-Key` trailer or window (can't be joined): {', '.join(missing)}.\n"
         return status, md
-    status = (f"AI provenance ({JOIN_LABEL}): {calls} calls, {tin + tout:,} tokens, ${cost:.4f} est., "
+    total_tokens = None if tin is None and tout is None else (tin or 0) + (tout or 0)
+    tokens_txt = "tokens n/a" if total_tokens is None else f"{_fmt_tokens(total_tokens, some_missing)} tokens"
+    status = (f"AI provenance ({JOIN_LABEL}): {calls} calls, {tokens_txt}, ${cost:.4f} est., "
               f"models {', '.join(models)}, key {', '.join(keys)}")[:140]
     lines = [
         "### AI provenance (Azure AI Gateway)",
@@ -179,20 +199,24 @@ def render(windows: list[dict], rows: list[dict], developers_csv: str | None) ->
         if not matched:
             lines.append(f"| {w['short']} | {w['key'] or '-'} | {w['client'] or '-'} | {window} | 0 | - | - | - | {co} |")
         for r in matched:
+            p = partial([r])
             lines.append(
                 f"| {w['short']} | {r.get('KeyName')} ({who(r.get('KeyName', ''))}) | {r.get('Client')} | {window} | "
-                f"{r.get('Calls')} | {int(r.get('InputTokens') or 0):,} / {int(r.get('OutputTokens') or 0):,} | "
+                f"{r.get('Calls')} | {_fmt_tokens(_tokens([r], 'InputTokens'), p)} / {_fmt_tokens(_tokens([r], 'OutputTokens'), p)} | "
                 f"${float(r.get('EstCostUsd') or 0):.4f} | {', '.join(r.get('Models') or [])} | {co} |")
-    clients: dict[str, list[float]] = {}
+    by_client: dict[str, list[dict]] = {}
     for r in rows:
-        c = clients.setdefault(r.get("Client", "?"), [0, 0, 0.0])
-        c[0] += int(r.get("Calls") or 0)
-        c[1] += int(r.get("InputTokens") or 0) + int(r.get("OutputTokens") or 0)
-        c[2] += float(r.get("EstCostUsd") or 0)
+        by_client.setdefault(r.get("Client", "?"), []).append(r)
     lines += ["", "| Client | Calls | Tokens | Est. cost |", "|---|---|---|---|"]
-    lines += [f"| {k} | {int(v[0])} | {int(v[1]):,} | ${v[2]:.4f} |" for k, v in sorted(clients.items())]
-    lines += ["", f"**Total:** {calls} calls, {tin:,} in / {tout:,} out tokens, ${cost:.4f} estimated "
-                  "(observed tokens × public pricing; Azure Cost Management is the bill)."]
+    for k, rs in sorted(by_client.items()):
+        t = _tokens(rs, "InputTokens", "OutputTokens")
+        lines.append(f"| {k} | {sum(int(r.get('Calls') or 0) for r in rs)} | {_fmt_tokens(t, partial(rs))} | "
+                     f"${sum(float(r.get('EstCostUsd') or 0) for r in rs):.4f} |")
+    lines += ["", f"**Total:** {calls} calls, {_fmt_tokens(tin, some_missing)} in / {_fmt_tokens(tout, some_missing)} out tokens, "
+                  f"${cost:.4f} estimated (gateway estimate from tokens × public pricing; Azure Cost Management is the bill)."]
+    if some_missing:
+        lines += ["", "_Tokens: n/a (or ≥) because streamed calls, which is every GitHub Copilot call from VS Code, are logged "
+                      "with their estimated cost but without token counts. The cost and call counts are complete._"]
     if missing:
         lines += ["", f"Commits without an `AI-Gateway-Key` trailer or window (not joined): {', '.join(missing)}."]
     lines += ["", "_Key names and token counts come from gateway logs. Prompts, code and completions are not logged._"]
@@ -225,7 +249,8 @@ def reverse(args) -> int:
         b = utc(str(r.get("Bin")))
         hits = [f"{c[0]} {c[1][:40]}" for c in commits
                 if b and c[2] and c[3] and c[2] - timedelta(minutes=10) <= b <= c[3]]
-        print(f"{str(r.get('Bin'))[:19]:<22} {str(r.get('Client')):<26} {r.get('Calls'):>5} {int(r.get('Tokens') or 0):>9,} "
+        tokens = "n/a" if r.get("Tokens") is None else f"{int(r.get('Tokens')):,}"
+        print(f"{str(r.get('Bin'))[:19]:<22} {str(r.get('Client')):<26} {r.get('Calls'):>5} {tokens:>9} "
               f"{float(r.get('EstCostUsd') or 0):>8.4f}  {'; '.join(hits) or '(no commit yet)'}")
     return 0
 
